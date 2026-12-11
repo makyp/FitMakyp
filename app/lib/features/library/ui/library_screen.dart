@@ -1,3 +1,4 @@
+import '../../../core/utils/gender.dart';
 import '../../../shared/widgets/body_figure.dart';
 import 'package:flutter/material.dart';
 
@@ -98,7 +99,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                             child: e.media.src != null
                                 ? (e.media.kind == MediaKind.figure
                                     ? FigureThumb(src: e.media.endSrc ?? e.media.src!)
-                                    : Image.asset(e.media.src!, fit: BoxFit.cover, errorBuilder: (_, _, _) => const SizedBox()))
+                                    : Image.asset(genderAsset(e.media.src!, context.sex), fit: BoxFit.cover, errorBuilder: (_, _, _) => const SizedBox()))
                                 : const Icon(Icons.fitness_center_rounded, color: FmColors.lilac),
                           ),
                         ),

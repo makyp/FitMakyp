@@ -7,6 +7,7 @@ import '../../../core/utils/format.dart';
 import '../../../shared/widgets/common.dart';
 import '../../../shared/widgets/progress_photo.dart';
 import 'delta_text.dart';
+import 'photo_gallery_screen.dart';
 
 /// Compara dos registros: fotos lado a lado o con deslizador, y diferencias de cada medida.
 class CompareScreen extends StatefulWidget {
@@ -104,9 +105,28 @@ class _CompareScreenState extends State<CompareScreen> {
             else
               Row(
                 children: [
-                  Expanded(child: _PhotoCard(id: before.photos[angle], label: formatShortDate(before.date))),
-                  const SizedBox(width: 10),
-                  Expanded(child: _PhotoCard(id: after.photos[angle], label: formatShortDate(after.date))),
+                  for (final (i, r) in [before, after].indexed) ...[
+                    if (i == 1) const SizedBox(width: 10),
+                    Expanded(
+                      child: GestureDetector(
+                        // Toca para verlas en grande, con zoom sincronizado.
+                        onTap: before.photos[angle] == null || after.photos[angle] == null
+                            ? null
+                            : () => Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => PhotoCompareScreen(
+                                      before: GalleryPhoto(
+                                          recordId: before.id, date: before.date, angle: angle, photoId: before.photos[angle]!),
+                                      after: GalleryPhoto(
+                                          recordId: after.id, date: after.date, angle: angle, photoId: after.photos[angle]!),
+                                    ),
+                                  ),
+                                ),
+                        child: _PhotoCard(id: r.photos[angle], label: formatShortDate(r.date)),
+                      ),
+                    ),
+                  ],
                 ],
               ),
           ],

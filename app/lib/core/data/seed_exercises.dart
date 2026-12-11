@@ -6,15 +6,17 @@ part 'seed_exercises_extra.dart';
 /// Biblioteca inicial. Solo se usa la primera vez que se abre la app:
 /// después todo vive en el almacenamiento y se puede editar.
 /// Fotos de inicio y final: Free Exercise DB (dominio público, github.com/yuhonas/free-exercise-db),
-/// procesadas con tool/process_photos.py. El bird dog no existe allí y conserva la ilustración original.
-const _illustrated = {'bird_dog'};
+/// procesadas con tool/process_photos.py. El bird dog no existe allí: usa ilustraciones 3D propias
+/// (tool/render_figures.py), igual que el boxeo.
+const _rendered3d = {'bird_dog'};
 
 ExerciseMedia _img(String id, String name) {
-  final ext = _illustrated.contains(id) ? 'png' : 'jpg';
+  final dir = _rendered3d.contains(id) ? 'figures' : 'frames';
+  final ext = _rendered3d.contains(id) ? 'png' : 'jpg';
   return ExerciseMedia(
     kind: MediaKind.imagePair,
-    src: 'assets/exercises/frames/${id}_start.$ext',
-    endSrc: 'assets/exercises/frames/${id}_end.$ext',
+    src: 'assets/exercises/$dir/${id}_start.$ext',
+    endSrc: 'assets/exercises/$dir/${id}_end.$ext',
     alt: name,
   );
 }

@@ -35,5 +35,6 @@ flutter:
   assets:
     - assets/exercises/
     - assets/exercises/frames/
+    - assets/exercises/figures/
     - assets/sounds/
     - assets/warmup/

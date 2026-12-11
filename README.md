@@ -13,15 +13,17 @@ App móvil hecha con Flutter (Android, con versión web de demostración). Todos
 - Bienvenida guiada: crea una rutina inicial según días por semana, lugar (mancuernas o en casa), nivel y objetivo.
 - Rutina semanal editable, biblioteca de 67 ejercicios con fotos o ilustraciones animadas de inicio y final.
 - Sesión guiada con series, descansos con cuenta atrás, sonidos y avisos por voz.
+- **¿Poco tiempo?** Al empezar eliges rutina completa, rápida (~20 min) o exprés (~15 min); el plan guardado no cambia.
 - Calentamiento y estiramientos automáticos según los músculos del día ("Ya calenté" / "Omitir").
 - Rutina matutina de **hipopresivos** de pie, guiada respiración a respiración con ilustración animada.
-- **Boxeo para principiantes** con saco y pesas: 8 golpes y defensas ilustrados, rondas de 2 minutos y dos sesiones que se agregan a la semana.
+- **Boxeo para principiantes** con saco y pesas: 8 golpes y defensas con ilustraciones 3D, rondas de 2 minutos y dos sesiones que se agregan a la semana.
 - Rutinas con IA gratis ("copiar y pegar" en ChatGPT, Gemini o Claude; sin enviar datos personales).
 - Récords, fuerza estimada y reporte PDF para el entrenador (fotos opcionales y desactivadas por defecto).
 
 **Progreso**
 - Peso, medidas, estatura e IMC orientativo; silueta que cambia con tus medidas.
-- Fotos de progreso con **cámara guiada** (silueta y foto anterior en transparencia) y comparador.
+- Fotos de progreso con **cámara guiada** (silueta y foto anterior en transparencia) y **galería**: pantalla completa con zoom y antes/después con zoom sincronizado o deslizador.
+- **Progreso por músculo** unificado: puntos de esfuerzo (repeticiones × intensidad según peso o dificultad) comparados con el periodo anterior.
 - Registro diario de ánimo, energía y descanso, con gráfica en el tiempo.
 - Seguimiento opcional del ciclo menstrual (fases, síntomas, aviso antes de la regla).
 - Tarjeta "Mi mes" para guardar o compartir.
@@ -63,7 +65,7 @@ Todo se ejecuta dentro de la carpeta `app`:
 |---|---|
 | Ejecutar en un Android conectado o emulador | `flutter run` |
 | Ejecutar en el navegador | `flutter run -d chrome` |
-| Pruebas automáticas (95) | `flutter test` |
+| Pruebas automáticas (104) | `flutter test` |
 | Análisis del código | `flutter analyze` |
 | APK ligero por tipo de teléfono | `flutter build apk --release --split-per-abi` |
 | Versión web | `flutter build web --release` |
@@ -91,4 +93,5 @@ es Dart puro en las carpetas `domain/` y tiene pruebas.
 ## 🙏 Créditos
 
 - Fotos de ejercicios: [Free Exercise DB](https://github.com/yuhonas/free-exercise-db) (dominio público, Unlicense).
-- Mascota, ilustraciones de hipopresivos y boxeo, siluetas e iconos: dibujados en código para esta app.
+- Ilustraciones 3D de boxeo y bird dog: modelo 3D propio renderizado con `app/tool/render_figures.py`.
+- Mascota, ilustraciones de hipopresivos, siluetas e iconos: dibujados en código para esta app.

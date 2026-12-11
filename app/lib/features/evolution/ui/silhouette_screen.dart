@@ -8,6 +8,7 @@ import '../../../core/utils/format.dart';
 import '../../../core/models/exercise.dart';
 import '../../../shared/widgets/common.dart';
 import '../domain/muscle_map.dart';
+import '../domain/muscle_progress.dart';
 import '../domain/progress_analysis.dart';
 import '../state/body_repository.dart';
 import '../../plans/ui/add_to_day_sheet.dart';
@@ -70,11 +71,12 @@ class _SilhouetteScreenState extends State<SilhouetteScreen> {
         final withGoal = comps.where((c) => c.trend != Trend.neutral).toList();
         final top = withGoal.where((c) => c.tier != ImprovementTier.gris).take(3).toList();
         final training = trainingMap(scope.history.sessions, scope.library.byId, _period, DateTime.now());
+        final progress = progressMap(scope.history.sessions, scope.library.byId, _period, DateTime.now());
 
         Color? colorOf(BodyZone z, int side) {
           if (_measures) return zoneTier(z, side, beforeValues, nowValues, trends)?.color;
-          final level = training.zoneLevel(z);
-          return level == TrainingLevel.nada ? null : level.color;
+          final p = progress.zone(z);
+          return p.trained ? p.tier.color : null;
         }
 
         return Scaffold(
@@ -94,7 +96,7 @@ class _SilhouetteScreenState extends State<SilhouetteScreen> {
               SegmentedButton<bool>(
                 showSelectedIcon: false,
                 segments: const [
-                  ButtonSegment(value: false, icon: Icon(Icons.fitness_center_rounded), label: Text('Entrenamiento')),
+                  ButtonSegment(value: false, icon: Icon(Icons.fitness_center_rounded), label: Text('Progreso')),
                   ButtonSegment(value: true, icon: Icon(Icons.straighten_rounded), label: Text('Medidas')),
                 ],
                 selected: {_measures},
@@ -136,7 +138,7 @@ class _SilhouetteScreenState extends State<SilhouetteScreen> {
                         height: 420,
                         colorOf: colorOf,
                         selected: _selected,
-                        onZoneTap: (z, side) => _openZone(context, z, side, training, pair, trends),
+                        onZoneTap: (z, side) => _openZone(context, z, side, training, progress, pair, trends),
                       ),
                       const SizedBox(height: 10),
                       Text('Desliza para girar · toca un músculo para ver su detalle',
@@ -159,7 +161,7 @@ class _SilhouetteScreenState extends State<SilhouetteScreen> {
                           spacing: 14,
                           runSpacing: 6,
                           children: [
-                            for (final l in TrainingLevel.values.reversed) _Dot(color: l.color, label: l.label),
+                            for (final l in ProgressTier.values) _Dot(color: l.color, label: l.label),
                           ],
                         ),
                     ],
@@ -174,7 +176,7 @@ class _SilhouetteScreenState extends State<SilhouetteScreen> {
                 style: t.bodySmall?.copyWith(color: FmColors.muted),
               ),
               if (!_measures)
-                ..._trainingSection(context, training)
+                ..._trainingSection(context, training, progress)
               else if (records.isEmpty)
                 const Padding(
                   padding: EdgeInsets.only(top: 16),
@@ -254,31 +256,31 @@ class _SilhouetteScreenState extends State<SilhouetteScreen> {
     );
   }
 
-  List<Widget> _trainingSection(BuildContext context, TrainingMap training) {
+  List<Widget> _trainingSection(BuildContext context, TrainingMap training, ProgressMap progress) {
     final t = Theme.of(context).textTheme;
-    final ranking = training.ranking.where((m) => m.muscle != MuscleGroup.cardio).toList();
+    final ranking = progress.ranking;
     final cardio = training.stats[MuscleGroup.cardio];
     final untrained = [
       for (final m in MuscleGroup.values)
-        if (m != MuscleGroup.cardio && training.setsOf(m) == 0) m,
+        if (m != MuscleGroup.cardio && !(progress.of(m)?.trained ?? false)) m,
     ];
-    final maxSets = ranking.isEmpty ? 1.0 : ranking.first.sets;
+    final maxPts = ranking.fold<double>(1, (a, m) => [a, m.now, m.before].reduce((x, y) => x > y ? x : y));
     return [
-      SectionTitle('Cuánto has entrenado cada músculo (${_period == TrainingPeriod.todo ? 'todo' : 'últimos ${_period.label}'})'),
+      const SectionTitle('Progreso de cada músculo'),
+      Text('${progress.label} comparado con ${progress.beforeLabel}.', style: t.bodySmall?.copyWith(color: FmColors.muted)),
+      const SizedBox(height: 8),
       if (ranking.isEmpty)
         const EmptyHint(
           icon: Icons.fitness_center_rounded,
           title: 'Aún no hay entrenamientos en este periodo',
-          text: 'Cuando completes series, aquí verás qué músculos trabajaste y cuánto.',
+          text: 'Cuando completes series, aquí verás si cada músculo sube, se mantiene o baja.',
         )
       else
         Card(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
             child: Column(
-              children: [
-                for (final m in ranking) _MuscleBar(stats: m, level: training.muscleLevel(m.muscle), maxSets: maxSets),
-              ],
+              children: [for (final m in ranking) _ProgressBar(p: m, max: maxPts)],
             ),
           ),
         ),
@@ -303,9 +305,10 @@ class _SilhouetteScreenState extends State<SilhouetteScreen> {
       ..._suggestions(context),
       const SizedBox(height: 10),
       Text(
-        'Cada serie cuenta 1 para el músculo principal del ejercicio y 0,5 para los secundarios. '
-        'Los colores comparan tus series por semana: no hace falta tenerlo todo en morado, '
-        'lo importante es que se ajuste a tu plan y te sientas bien.',
+        'Cómo se calcula: cada serie suma puntos de esfuerzo = repeticiones × intensidad. '
+        'La intensidad sube con el peso (1 + kg ÷ 10: con 10 kg cuenta el doble) y, sin peso, con la dificultad del ejercicio. '
+        'Los ejercicios por tiempo cuentan 1 repetición cada 3 segundos. El músculo principal suma todo y los secundarios la mitad. '
+        'Así, subir peso, hacer más repeticiones o más series hace subir tu progreso; entrenar menos o más suave lo hace bajar.',
         style: t.bodySmall?.copyWith(color: FmColors.muted),
       ),
     ];
@@ -408,6 +411,7 @@ class _SilhouetteScreenState extends State<SilhouetteScreen> {
     BodyZone zone,
     int side,
     TrainingMap training,
+    ProgressMap progress,
     (ProgressRecord, ProgressRecord)? pair,
     Map<Measure, Trend> trends,
   ) async {
@@ -445,6 +449,8 @@ class _SilhouetteScreenState extends State<SilhouetteScreen> {
                 if (zone.muscles.length > 1 || zone.muscles.first.label != zone.label)
                   Text('Trabaja: ${zone.muscles.map((x) => x.label).join(' · ')}',
                       style: t.bodySmall?.copyWith(color: FmColors.muted)),
+                const SizedBox(height: 14),
+                _ZoneProgress(p: progress.zone(zone), map: progress),
                 const SizedBox(height: 14),
                 Row(
                   children: [
@@ -537,47 +543,6 @@ class _Dot extends StatelessWidget {
           Text(label, style: Theme.of(context).textTheme.labelMedium),
         ],
       );
-}
-
-class _MuscleBar extends StatelessWidget {
-  const _MuscleBar({required this.stats, required this.level, required this.maxSets});
-  final MuscleStats stats;
-  final TrainingLevel level;
-  final double maxSets;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = Theme.of(context).textTheme;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(child: Text(stats.muscle.label, style: t.titleSmall)),
-              Text('${_sets(stats.sets)} series', style: t.labelLarge?.copyWith(fontWeight: FontWeight.w800)),
-            ],
-          ),
-          const SizedBox(height: 4),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(6),
-            child: LinearProgressIndicator(
-              value: (stats.sets / maxSets).clamp(0.04, 1.0),
-              minHeight: 10,
-              color: level.color,
-              backgroundColor: FmColors.line,
-            ),
-          ),
-          const SizedBox(height: 3),
-          Text(
-            '${level.label} · ${_n(stats.sessions, 'entrenamiento', 'entrenamientos')} · última vez ${formatShortDate(stats.last!)}',
-            style: t.labelSmall?.copyWith(color: FmColors.muted),
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 class _Legend extends StatelessWidget {
@@ -739,3 +704,115 @@ Future<void> showTrendsSheet(BuildContext context) => showModalBottomSheet(
         );
       },
     );
+
+String _pct(double v) => '${v >= 0 ? '+' : '−'}${v.abs().round()} %';
+String _pts(double v) => v.round().toString();
+String _x(double v) => '×${v.toStringAsFixed(1).replaceAll('.', ',')}';
+
+/// Fila de un músculo: cambio unificado (esfuerzo = repeticiones × intensidad) contra el periodo anterior.
+class _ProgressBar extends StatelessWidget {
+  const _ProgressBar({required this.p, required this.max});
+  final MuscleProgress p;
+  final double max;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final tier = p.tier;
+    final pct = p.percent;
+    final icon = switch (tier) {
+      ProgressTier.granSubida || ProgressTier.subiendo => Icons.trending_up_rounded,
+      ProgressTier.bajando || ProgressTier.pausa => Icons.trending_down_rounded,
+      ProgressTier.nuevo => Icons.fiber_new_rounded,
+      ProgressTier.estable => Icons.trending_flat_rounded,
+    };
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(child: Text(p.muscle.label, style: t.titleSmall)),
+              Icon(icon, size: 18, color: tier.color),
+              const SizedBox(width: 4),
+              Text(pct == null ? tier.label : _pct(pct),
+                  style: t.labelLarge?.copyWith(fontWeight: FontWeight.w800, color: tier.color)),
+            ],
+          ),
+          const SizedBox(height: 4),
+          // Barra de ahora y, debajo, la del periodo anterior para ver el aumento o la reducción.
+          ClipRRect(
+            borderRadius: BorderRadius.circular(6),
+            child: LinearProgressIndicator(
+              value: (p.now / max).clamp(0.02, 1.0),
+              minHeight: 10,
+              color: tier.color,
+              backgroundColor: FmColors.line,
+            ),
+          ),
+          const SizedBox(height: 3),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(6),
+            child: LinearProgressIndicator(
+              value: (p.before / max).clamp(0.0, 1.0),
+              minHeight: 4,
+              color: FmColors.muted,
+              backgroundColor: FmColors.line,
+            ),
+          ),
+          const SizedBox(height: 3),
+          Text(
+            '${tier.label} · ahora ${_pts(p.now)} pts/sem · antes ${_pts(p.before)}'
+            '${p.intensityNow > 0 ? ' · intensidad ${_x(p.intensityNow)}' : ''}',
+            style: t.labelSmall?.copyWith(color: FmColors.muted),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Bloque de progreso en el detalle de una zona, explicado con palabras.
+class _ZoneProgress extends StatelessWidget {
+  const _ZoneProgress({required this.p, required this.map});
+  final MuscleProgress p;
+  final ProgressMap map;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    if (!p.trained) {
+      return Text('Sin entrenamientos para comparar en este periodo.', style: t.bodyMedium);
+    }
+    final tier = p.tier;
+    final pct = p.percent;
+    final why = <String>[
+      if (p.intensityBefore > 0 && p.intensityNow > 0 && (p.intensityNow - p.intensityBefore).abs() >= 0.1)
+        p.intensityNow > p.intensityBefore
+            ? 'entrenas con más intensidad (${_x(p.intensityBefore)} → ${_x(p.intensityNow)})'
+            : 'entrenas con menos intensidad (${_x(p.intensityBefore)} → ${_x(p.intensityNow)})',
+      if (p.beforeReps > 0 && p.nowReps > 0 && (p.nowReps / p.beforeReps - 1).abs() >= 0.1)
+        p.nowReps > p.beforeReps ? 'haces más repeticiones por semana' : 'haces menos repeticiones por semana',
+    ];
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: tier.color.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: tier.color.withValues(alpha: 0.6)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Progreso: ${tier.label}${pct == null ? '' : ' (${_pct(pct)})'}',
+              style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+          const SizedBox(height: 4),
+          Text('${map.label}: ${_pts(p.now)} puntos por semana · ${map.beforeLabel}: ${_pts(p.before)}.',
+              style: t.bodyMedium),
+          if (why.isNotEmpty) Text('Porque ${why.join(' y ')}.', style: t.bodyMedium),
+        ],
+      ),
+    );
+  }
+}

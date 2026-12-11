@@ -50,6 +50,10 @@ Exercise genderExercise(Exercise e, String sex) => sex != 'hombre'
         endPosition: genderize(e.endPosition, sex),
       );
 
+/// Las ilustraciones 3D tienen versión con pelo corto (`_m.png`) para hombres.
+String genderAsset(String path, String sex) =>
+    sex == 'hombre' && path.contains('/figures/') && path.endsWith('.png') ? '${path.substring(0, path.length - 4)}_m.png' : path;
+
 extension GenderText on BuildContext {
   String get sex => AppScope.of(this).settings.settings.sex;
   bool get isMan => sex == 'hombre';

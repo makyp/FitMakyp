@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:fitmakyp/core/data/seed_exercises.dart';
 import 'package:fitmakyp/core/models/exercise.dart';
-import 'package:fitmakyp/shared/widgets/body_figure.dart';
+import 'package:fitmakyp/core/utils/gender.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -10,13 +10,12 @@ void main() {
     final ids = <String>{};
     for (final e in seedExercises) {
       expect(ids.add(e.id), isTrue, reason: 'id repetido: ${e.id}');
+      expect(e.media.kind, MediaKind.imagePair, reason: e.id);
       for (final src in [e.media.src, e.media.endSrc]) {
         expect(src, isNotNull, reason: e.id);
-        if (e.media.kind == MediaKind.figure) {
-          expect(figurePoseOf(src), isNotNull, reason: 'postura desconocida: $src');
-        } else {
-          expect(File(src!).existsSync(), isTrue, reason: 'falta $src');
-        }
+        expect(File(src!).existsSync(), isTrue, reason: 'falta $src');
+        // Las ilustraciones 3D tienen también la versión para hombre.
+        expect(File(genderAsset(src, 'hombre')).existsSync(), isTrue, reason: 'falta versión _m de $src');
       }
       expect(e.instructions, isNotEmpty, reason: e.id);
     }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/gender.dart';
 import 'body_figure.dart';
 
 /// Miniatura de ejercicio con su número de orden.
@@ -25,7 +26,7 @@ class ExerciseThumb extends StatelessWidget {
                   : src!.startsWith('figure:')
                   ? FigureThumb(src: src!)
                   : Image.asset(
-                      src!,
+                      genderAsset(src!, context.sex),
                       fit: BoxFit.cover,
                       errorBuilder: (_, _, _) => const SizedBox(),
                     ),

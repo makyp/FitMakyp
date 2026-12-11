@@ -22,10 +22,12 @@ class ExerciseMediaView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    final sex = context.sex;
+    String? g(String? p) => p == null ? null : genderAsset(p, sex);
     final Widget child = switch (media.kind) {
       MediaKind.imagePair when animate && !reduceMotion =>
-        MovementAnimation(start: media.src!, end: media.endSrc!),
-      MediaKind.imagePair => _image(media.src),
+        MovementAnimation(start: g(media.src)!, end: g(media.endSrc)!),
+      MediaKind.imagePair => _image(g(media.src)),
       MediaKind.holdImage when animate && !reduceMotion => _HoldAnimation(src: media.src!),
       MediaKind.holdImage || MediaKind.combinedImage || MediaKind.gif => _image(media.src),
       MediaKind.figure => Container(
@@ -56,6 +58,22 @@ class ExerciseMediaView extends StatelessWidget {
 
   static Widget _image(String? src) {
     if (src == null) return const _Placeholder();
+    // Las ilustraciones 3D se ven completas sobre un fondo igual al suyo.
+    if (src.contains('/figures/')) {
+      return DecoratedBox(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xFFFBF9FF), Color(0xFFEDE7FB)],
+          ),
+        ),
+        child: SizedBox.expand(
+          child: Image.asset(src, fit: BoxFit.contain, filterQuality: FilterQuality.high, gaplessPlayback: true,
+              errorBuilder: (_, _, _) => const _Placeholder()),
+        ),
+      );
+    }
     // Las fotos (jpg) llenan el recuadro; las ilustraciones con transparencia (png) se ven completas.
     final isPhoto = src.endsWith('.jpg');
     return Image.asset(

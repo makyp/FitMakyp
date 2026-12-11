@@ -4,7 +4,7 @@ import '../../app_scope.dart';
 import '../../core/models/plan.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/gender.dart';
-import '../../shared/widgets/body_figure.dart';
+import '../../shared/widgets/exercise_media_view.dart';
 import '../../shared/widgets/exercise_thumb.dart';
 import '../library/ui/exercise_detail_screen.dart';
 import 'boxing.dart';
@@ -98,10 +98,12 @@ class _BoxingScreenState extends State<BoxingScreen> {
                 SizedBox(
                   width: 140,
                   height: 190,
-                  child: FigureMoveAnimation(
-                    start: BoxingPoses.guard,
-                    end: BoxingPoses.jab,
-                    hair: man ? FigureHair.short : FigureHair.ponytail,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(18),
+                    child: MovementAnimation(
+                      start: man ? 'assets/exercises/figures/guardia_m.png' : 'assets/exercises/figures/guardia.png',
+                      end: man ? 'assets/exercises/figures/jab_m.png' : 'assets/exercises/figures/jab.png',
+                    ),
                   ),
                 ),
               ],

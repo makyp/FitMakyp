@@ -18,6 +18,7 @@ import 'ui/checkin_sheet.dart';
 import 'ui/mood_screen.dart';
 import 'ui/silhouette_screen.dart';
 import 'ui/compare_screen.dart';
+import 'ui/photo_gallery_screen.dart';
 import 'ui/delta_text.dart';
 import 'ui/measure_detail_screen.dart';
 import 'ui/record_form_screen.dart';
@@ -81,6 +82,22 @@ class EvolutionScreen extends StatelessWidget {
                   onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MoodScreen())),
                 ),
               ),
+              Builder(builder: (context) {
+                final n = galleryPhotos(records).length;
+                return Card(
+                  child: ListTile(
+                    key: const ValueKey('open_gallery'),
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
+                    leading: Icon(Icons.photo_library_rounded, color: FmColors.primary),
+                    title: const Text('Mis fotos'),
+                    subtitle: Text(n == 0
+                        ? 'Galería de tus fotos de progreso'
+                        : '$n ${n == 1 ? 'foto' : 'fotos'} · amplía y compara antes y después'),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PhotoGalleryScreen())),
+                  ),
+                );
+              }),
               const SizedBox(height: 12),
               if (scope.body.heightCm == null) ...[
                 Card(

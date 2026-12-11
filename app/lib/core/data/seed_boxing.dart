@@ -1,6 +1,6 @@
 part of 'seed_exercises.dart';
 
-/// Boxeo para principiantes (saco, guantes y vendas). Ilustraciones dibujadas en código.
+/// Boxeo para principiantes (saco, guantes y vendas). Ilustraciones 3D propias (tool/render_figures.py).
 Exercise _box({
   required String id,
   required String name,
@@ -28,7 +28,12 @@ Exercise _box({
       difficulty: Difficulty.principiante,
       startPosition: start,
       endPosition: end,
-      media: ExerciseMedia(kind: MediaKind.figure, src: 'figure:$from', endSrc: 'figure:$to', alt: name),
+      media: ExerciseMedia(
+        kind: MediaKind.imagePair,
+        src: 'assets/exercises/figures/$from.png',
+        endSrc: 'assets/exercises/figures/$to.png',
+        alt: name,
+      ),
       suggestedTarget: target,
     );
 
