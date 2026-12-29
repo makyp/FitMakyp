@@ -117,6 +117,25 @@ class _PhotoGalleryScreenState extends State<PhotoGalleryScreen> {
                     child: Text('Toca dos fotos (por ejemplo, la primera y la última del mismo ángulo).',
                         style: t.bodySmall?.copyWith(color: FmColors.muted)),
                   ),
+                if (!_selecting) ...[
+                  Text('Ver la evolución con fechas', style: t.titleSmall),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      for (final a in angles)
+                        ActionChip(
+                          key: ValueKey('evolution_${a.name}'),
+                          avatar: const Icon(Icons.timeline_rounded, size: 18),
+                          label: Text(a == PhotoAngle.posterior ? 'Espalda' : a.label),
+                          onPressed: () => Navigator.push(
+                              context, MaterialPageRoute(builder: (_) => AngleEvolutionScreen(angle: a))),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                ],
                 if (angles.length > 1)
                   Wrap(
                     spacing: 8,
@@ -527,4 +546,206 @@ class _LeftClip extends CustomClipper<Rect> {
   Rect getClip(Size size) => Rect.fromLTWH(0, 0, size.width * split, size.height);
   @override
   bool shouldReclip(_LeftClip old) => old.split != split;
+}
+
+/// Evolución de un ángulo (frontal, lateral o espalda): todas sus fotos en orden, cada una con su fecha.
+class AngleEvolutionScreen extends StatefulWidget {
+  const AngleEvolutionScreen({super.key, required this.angle, this.focusPhotoId});
+  final PhotoAngle angle;
+
+  /// Foto en la que se abre (por ejemplo, la del registro desde el que se llegó).
+  final String? focusPhotoId;
+
+  @override
+  State<AngleEvolutionScreen> createState() => _AngleEvolutionScreenState();
+}
+
+class _AngleEvolutionScreenState extends State<AngleEvolutionScreen> {
+  late PhotoAngle _angle = widget.angle;
+  PageController? _pages;
+  int _index = 0;
+
+  @override
+  void dispose() {
+    _pages?.dispose();
+    super.dispose();
+  }
+
+  void _go(int i) {
+    setState(() => _index = i);
+    _pages?.animateToPage(i, duration: const Duration(milliseconds: 280), curve: Curves.easeOut);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final records = AppScope.of(context).body.records;
+    // De la más antigua a la más reciente.
+    final photos = galleryPhotos(records, angle: _angle).reversed.toList();
+    final angles = PhotoAngle.values.where((a) => galleryPhotos(records, angle: a).isNotEmpty).toList();
+    if (_pages == null) {
+      final i = photos.indexWhere((p) => p.photoId == widget.focusPhotoId);
+      _index = i >= 0 ? i : (photos.isEmpty ? 0 : photos.length - 1);
+      _pages = PageController(initialPage: _index, viewportFraction: 0.86);
+    }
+    final index = photos.isEmpty ? 0 : _index.clamp(0, photos.length - 1);
+    final first = photos.isEmpty ? null : photos.first;
+
+    String since(GalleryPhoto p) {
+      final days = dateOnly(p.date).difference(dateOnly(first!.date)).inDays;
+      return days == 0 ? 'Primera foto' : 'Día $days';
+    }
+
+    return Scaffold(
+      appBar: AppBar(title: Text('Evolución · ${_angle == PhotoAngle.posterior ? 'Espalda' : _angle.label}')),
+      body: Column(
+        children: [
+          if (angles.length > 1)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: SegmentedButton<PhotoAngle>(
+                showSelectedIcon: false,
+                segments: [
+                  for (final a in angles)
+                    ButtonSegment(value: a, label: Text(a == PhotoAngle.posterior ? 'Espalda' : a.label)),
+                ],
+                selected: {_angle},
+                onSelectionChanged: (v) => setState(() {
+                  _angle = v.first;
+                  _pages?.dispose();
+                  _pages = null;
+                }),
+              ),
+            ),
+          if (photos.isEmpty)
+            const Expanded(
+              child: Center(
+                child: EmptyHint(
+                  icon: Icons.photo_library_outlined,
+                  title: 'Sin fotos de este ángulo',
+                  text: 'Añade esta foto en tus próximos registros para ver su evolución.',
+                ),
+              ),
+            )
+          else ...[
+            Text('${photos.length} ${photos.length == 1 ? 'foto' : 'fotos'} · de la más antigua a la más reciente',
+                style: t.bodySmall?.copyWith(color: FmColors.muted)),
+            const SizedBox(height: 8),
+            Expanded(
+              child: PageView.builder(
+                key: ValueKey('evo_${_angle.name}'),
+                controller: _pages,
+                itemCount: photos.length,
+                onPageChanged: (i) => setState(() => _index = i),
+                itemBuilder: (_, i) {
+                  final p = photos[i];
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    child: GestureDetector(
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => PhotoViewerScreen(photos: photos, initial: i)),
+                      ),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(20),
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            ColoredBox(color: Colors.black, child: ProgressPhoto(photoId: p.photoId, fit: BoxFit.contain)),
+                            Positioned(
+                              left: 10,
+                              top: 10,
+                              child: _DateBadge(date: p.date, sub: since(p)),
+                            ),
+                            const Positioned(
+                              right: 10,
+                              bottom: 10,
+                              child: Icon(Icons.zoom_in_rounded, color: Colors.white70),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+            // Tira de miniaturas con su fecha para saltar a cualquiera.
+            SizedBox(
+              height: 112,
+              child: ListView.separated(
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
+                scrollDirection: Axis.horizontal,
+                itemCount: photos.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 8),
+                itemBuilder: (_, i) => GestureDetector(
+                  onTap: () => _go(i),
+                  child: Column(
+                    children: [
+                      Container(
+                        width: 54,
+                        height: 72,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: i == index ? FmColors.primary : Colors.transparent, width: 3),
+                        ),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(7),
+                          child: ProgressPhoto(photoId: photos[i].photoId),
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(formatShortDate(photos[i].date), style: t.labelSmall),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            if (photos.length >= 2)
+              SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                  child: FilledButton.icon(
+                    style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
+                    onPressed: () {
+                      final cur = photos[index];
+                      final other = cur.photoId == first.photoId ? photos.last : first;
+                      final (b, a) = beforeAfter(other, cur);
+                      Navigator.push(context, MaterialPageRoute(builder: (_) => PhotoCompareScreen(before: b, after: a)));
+                    },
+                    icon: const Icon(Icons.compare_rounded),
+                    label: Text(photos[index].photoId == first!.photoId
+                        ? 'COMPARAR PRIMERA Y ÚLTIMA'
+                        : 'COMPARAR CON LA PRIMERA'),
+                  ),
+                ),
+              )
+            else
+              const SizedBox(height: 16),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _DateBadge extends StatelessWidget {
+  const _DateBadge({required this.date, required this.sub});
+  final DateTime date;
+  final String sub;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.6), borderRadius: BorderRadius.circular(12)),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('${formatShortDate(date)} ${date.year}',
+                style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w800)),
+            Text(sub, style: const TextStyle(color: Colors.white70, fontSize: 11)),
+          ],
+        ),
+      );
 }

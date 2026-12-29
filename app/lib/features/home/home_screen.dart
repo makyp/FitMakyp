@@ -14,6 +14,7 @@ import '../cycle/cycle_screen.dart';
 import '../summary/month_summary_screen.dart';
 import '../cycle/cycle_store.dart';
 import '../morning/ui/morning_screen.dart';
+import '../history/ui/month_screen.dart';
 import '../history/ui/week_screen.dart';
 import '../workout/ui/start_workout.dart';
 
@@ -90,9 +91,20 @@ class HomeScreen extends StatelessWidget {
                 const _CycleCard(),
               ],
               SectionTitle('Tu semana',
-                  trailing: TextButton(
-                    onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const WeekScreen())),
-                    child: const Text('Ver más'),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        tooltip: 'Calendario del mes',
+                        icon: const Icon(Icons.calendar_month_rounded),
+                        color: FmColors.primary,
+                        onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MonthScreen())),
+                      ),
+                      TextButton(
+                        onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const WeekScreen())),
+                        child: const Text('Ver más'),
+                      ),
+                    ],
                   )),
               _WeekStrip(plan: scope.plans.active, trained: trained, now: now),
               const SectionTitle('Tu mascota'),

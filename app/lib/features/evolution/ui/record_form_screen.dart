@@ -8,6 +8,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/format.dart';
 import '../../../shared/widgets/common.dart';
 import '../../../shared/widgets/progress_photo.dart';
+import 'photo_gallery_screen.dart';
 import '../domain/progress_analysis.dart';
 import '../state/body_repository.dart';
 import 'pose_camera_screen.dart';
@@ -77,45 +78,127 @@ class _RecordFormScreenState extends State<RecordFormScreen> {
 
   double? _parse(String s) => double.tryParse(s.trim().replaceAll(',', '.'));
 
+  static const _view = 'view';
+  static const _evolution = 'evolution';
+  static const _compare = 'compare';
+
+  /// Foto del mismo ángulo en el registro anterior a este (o la más cercana si este es el primero).
+  GalleryPhoto? _comparable(PhotoAngle angle) {
+    final others = galleryPhotos(
+      AppScope.of(context).body.records,
+      angle: angle,
+    ).where((p) => p.recordId != widget.recordId && p.photoId != _photos[angle]).toList();
+    if (others.isEmpty) return null;
+    final before = others.where((p) => !p.date.isAfter(_date)).toList();
+    return before.isNotEmpty ? before.first : others.last;
+  }
+
   Future<void> _pickPhoto(PhotoAngle angle) async {
     final source = await showModalBottomSheet<Object>(
       context: context,
       showDragHandle: true,
       builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (!kIsWeb)
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (_photos[angle] != null) ...[
+                ListTile(
+                  key: const ValueKey('photo_view'),
+                  leading: Icon(Icons.zoom_in_rounded, color: FmColors.primary),
+                  title: const Text('Ver foto'),
+                  subtitle: const Text('En grande, con zoom'),
+                  onTap: () => Navigator.pop(ctx, _view),
+                ),
+                ListTile(
+                  key: const ValueKey('photo_evolution'),
+                  leading: Icon(Icons.timeline_rounded, color: FmColors.primary),
+                  title: Text(
+                    'Ver evolución ${angle == PhotoAngle.posterior ? 'de la espalda' : angle.label.toLowerCase()}',
+                  ),
+                  subtitle: const Text('Todas tus fotos de este ángulo con su fecha'),
+                  onTap: () => Navigator.pop(ctx, _evolution),
+                ),
+                if (_comparable(angle) != null)
+                  ListTile(
+                    key: const ValueKey('photo_compare'),
+                    leading: Icon(Icons.compare_rounded, color: FmColors.primary),
+                    title: const Text('Comparar con la anterior'),
+                    subtitle: Text(
+                      'Antes: ${formatShortDate(_comparable(angle)!.date)} ${_comparable(angle)!.date.year}',
+                    ),
+                    onTap: () => Navigator.pop(ctx, _compare),
+                  ),
+                const Divider(),
+              ],
+              if (!kIsWeb)
+                ListTile(
+                  leading: Icon(Icons.accessibility_new_rounded, color: FmColors.primary),
+                  title: const Text('Foto con guía (recomendado)'),
+                  subtitle: const Text('Silueta y foto anterior para salir en la misma posición'),
+                  onTap: () => Navigator.pop(ctx, _guided),
+                ),
               ListTile(
-                leading: Icon(Icons.accessibility_new_rounded, color: FmColors.primary),
-                title: const Text('Foto con guía (recomendado)'),
-                subtitle: const Text('Silueta y foto anterior para salir en la misma posición'),
-                onTap: () => Navigator.pop(ctx, _guided),
+                leading: const Icon(Icons.photo_camera_outlined),
+                title: Text(kIsWeb ? 'Hacer foto' : 'Cámara normal'),
+                onTap: () => Navigator.pop(ctx, ImageSource.camera),
               ),
-            ListTile(
-              leading: const Icon(Icons.photo_camera_outlined),
-              title: Text(kIsWeb ? 'Hacer foto' : 'Cámara normal'),
-              onTap: () => Navigator.pop(ctx, ImageSource.camera),
-            ),
-            ListTile(
-              leading: const Icon(Icons.photo_library_outlined),
-              title: const Text('Elegir de la galería o archivos'),
-              onTap: () => Navigator.pop(ctx, ImageSource.gallery),
-            ),
-            if (_photos[angle] != null)
               ListTile(
-                leading: const Icon(Icons.delete_outline_rounded),
-                title: const Text('Quitar foto'),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  setState(() => _photos.remove(angle));
-                },
+                leading: const Icon(Icons.photo_library_outlined),
+                title: const Text('Elegir de la galería o archivos'),
+                onTap: () => Navigator.pop(ctx, ImageSource.gallery),
               ),
-          ],
+              if (_photos[angle] != null)
+                ListTile(
+                  leading: const Icon(Icons.delete_outline_rounded),
+                  title: const Text('Quitar foto'),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    setState(() => _photos.remove(angle));
+                  },
+                ),
+            ],
+          ),
         ),
       ),
     );
     if (source == null || !mounted) return;
+    final current = _photos[angle] == null
+        ? null
+        : GalleryPhoto(recordId: widget.recordId ?? '', date: _date, angle: angle, photoId: _photos[angle]!);
+    if (source == _view && current != null) {
+      final mine = [
+        for (final a in PhotoAngle.values)
+          if (_photos[a] != null)
+            GalleryPhoto(recordId: widget.recordId ?? '', date: _date, angle: a, photoId: _photos[a]!),
+      ];
+      await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => PhotoViewerScreen(photos: mine, initial: mine.indexWhere((p) => p.angle == angle)),
+        ),
+      );
+      return;
+    }
+    if (source == _evolution) {
+      await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => AngleEvolutionScreen(angle: angle, focusPhotoId: _photos[angle]),
+        ),
+      );
+      return;
+    }
+    if (source == _compare && current != null) {
+      final (before, after) = beforeAfter(_comparable(angle)!, current);
+      await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => PhotoCompareScreen(before: before, after: after),
+        ),
+      );
+      return;
+    }
     if (source == _guided) {
       final body = AppScope.of(context).body;
       final prevId = _previousPhoto(angle);
@@ -150,9 +233,7 @@ class _RecordFormScreenState extends State<RecordFormScreen> {
 
   /// Foto más reciente de ese ángulo en otro registro (anterior a esta fecha si la hay).
   String? _previousPhoto(PhotoAngle angle) {
-    final recs = AppScope.of(context)
-        .body
-        .records
+    final recs = AppScope.of(context).body.records
         .where((r) => r.id != widget.recordId && r.photos[angle] != null)
         .toList();
     if (recs.isEmpty) return null;
@@ -164,7 +245,8 @@ class _RecordFormScreenState extends State<RecordFormScreen> {
     final hTxt = _height.text.trim();
     final h = hTxt.isEmpty ? null : _parse(hTxt);
     if (hTxt.isNotEmpty && (h == null || h < 120 || h > 230)) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Revisa tu estatura (en cm, por ejemplo 162).')));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Revisa tu estatura (en cm, por ejemplo 162).')));
       return;
     }
     final values = <Measure, double>{};
@@ -179,8 +261,7 @@ class _RecordFormScreenState extends State<RecordFormScreen> {
       values[e.key] = v;
     }
     if (values.isEmpty && _photos.isEmpty) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Añade al menos un dato o una foto.')));
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Añade al menos un dato o una foto.')));
       return;
     }
     setState(() => _saving = true);
@@ -188,12 +269,12 @@ class _RecordFormScreenState extends State<RecordFormScreen> {
     if (h != null && h != body.heightCm) await body.setHeight(h);
     if (!mounted) return;
     await AppScope.of(context).body.saveRecord(
-          id: widget.recordId,
-          date: _date,
-          values: values,
-          photoIds: Map.of(_photos),
-          note: _note.text.trim(),
-        );
+      id: widget.recordId,
+      date: _date,
+      values: values,
+      photoIds: Map.of(_photos),
+      note: _note.text.trim(),
+    );
     _saved = true;
     if (mounted) Navigator.pop(context, true);
   }
@@ -228,7 +309,11 @@ class _RecordFormScreenState extends State<RecordFormScreen> {
         padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
         child: Row(
           children: [
-            Container(width: 10, height: 10, decoration: BoxDecoration(color: c.color, shape: BoxShape.circle)),
+            Container(
+              width: 10,
+              height: 10,
+              decoration: BoxDecoration(color: c.color, shape: BoxShape.circle),
+            ),
             const SizedBox(width: 8),
             Text('IMC ${v.toStringAsFixed(1).replaceAll('.', ',')} · ${c.label}', style: t.bodyMedium),
             const SizedBox(width: 6),
@@ -276,8 +361,10 @@ class _RecordFormScreenState extends State<RecordFormScreen> {
             ),
           ),
           const SectionTitle('Fotos'),
-          Text('Opcionales y privadas: se guardan solo en tu teléfono.',
-              style: t.bodySmall?.copyWith(color: FmColors.muted)),
+          Text(
+            'Opcionales y privadas: se guardan solo en tu teléfono.',
+            style: t.bodySmall?.copyWith(color: FmColors.muted),
+          ),
           const SizedBox(height: 10),
           Row(
             children: [

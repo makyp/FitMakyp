@@ -25,6 +25,8 @@ App móvil hecha con Flutter (Android, con versión web de demostración). Todos
 - Fotos de progreso con **cámara guiada** (silueta y foto anterior en transparencia) y **galería**: pantalla completa con zoom y antes/después con zoom sincronizado o deslizador.
 - **Progreso por músculo** unificado: puntos de esfuerzo (repeticiones × intensidad según peso o dificultad) comparados con el periodo anterior.
 - Registro diario de ánimo, energía y descanso, con gráfica en el tiempo.
+- **Calendario mensual** (con meses anteriores): días entrenados, hipopresivos, agua y registros; toca un día para ver su detalle.
+- **Evolución por ángulo** (frontal, lateral, espalda): todas las fotos en orden con su fecha, y desde cada registro: ver foto, ver evolución o comparar con la anterior.
 - Seguimiento opcional del ciclo menstrual (fases, síntomas, aviso antes de la regla).
 - Tarjeta "Mi mes" para guardar o compartir.
 
@@ -65,7 +67,7 @@ Todo se ejecuta dentro de la carpeta `app`:
 |---|---|
 | Ejecutar en un Android conectado o emulador | `flutter run` |
 | Ejecutar en el navegador | `flutter run -d chrome` |
-| Pruebas automáticas (104) | `flutter test` |
+| Pruebas automáticas (107) | `flutter test` |
 | Análisis del código | `flutter analyze` |
 | APK ligero por tipo de teléfono | `flutter build apk --release --split-per-abi` |
 | Versión web | `flutter build web --release` |

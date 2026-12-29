@@ -110,4 +110,29 @@ void main() {
     expect(b.longestWorkout!.id, '3');
     expect(b.mostSetsWorkout!.id, '3');
   });
+
+  test('resumen del mes: días entrenados, racha y agua', () {
+    final nov = DateTime(2026, 11, 1);
+    final data = InsightsData(
+      sessions: [
+        for (final d in [3, 4, 5, 10, 20]) _s('s$d', DateTime(2026, 11, d, 18), 8),
+        _s('oct', DateTime(2026, 10, 31, 18), 8),
+      ],
+      checkins: [DailyCheckin(date: DateTime(2026, 11, 3), mood: 4)],
+      records: [ProgressRecord(id: 'r', date: DateTime(2026, 11, 15))],
+      glasses: (d) => d.day.isEven ? 8 : 0,
+      waterGoal: 8,
+      habitsDone: (d) => 0,
+      habitsCount: 0,
+    );
+    final m = monthSummary(data, nov);
+    expect(m.days, hasLength(30));
+    expect(m.workouts, 5);
+    expect(m.bestStreak, 3);
+    expect(m.waterGoalDays, 15);
+    expect(m.checkins, 1);
+    expect(m.records, 1);
+    expect(m.days[2].trained, isTrue);
+    expect(m.days[1].trained, isFalse);
+  });
 }

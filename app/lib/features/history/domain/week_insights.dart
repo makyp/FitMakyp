@@ -86,24 +86,58 @@ class WeekSummary {
   double get score => workouts * 10 + sets * 0.2 + waterGoalDays * 2 + habitsDone * 0.5 + checkins * 1;
 }
 
+/// Todo lo registrado en un día.
+DayInsight dayInsight(InsightsData data, DateTime day) {
+  final d = dateOnly(day);
+  return DayInsight(
+    day: d,
+    sessions: data.sessions.where((s) => dateOnly(s.startedAt) == d).toList()..sort((a, b) => a.startedAt.compareTo(b.startedAt)),
+    checkin: data.checkins.where((c) => dateOnly(c.date) == d).firstOrNull,
+    glasses: data.glasses(d),
+    habitsDone: data.habitsDone(d),
+    record: data.records.where((r) => dateOnly(r.date) == d).firstOrNull,
+  );
+}
+
 WeekSummary weekSummary(InsightsData data, DateTime anyDayInWeek) {
   final monday = mondayOf(anyDayInWeek);
-  final days = [
-    for (var i = 0; i < 7; i++)
-      () {
-        final day = monday.add(Duration(days: i));
-        return DayInsight(
-          day: day,
-          sessions: data.sessions.where((s) => dateOnly(s.startedAt) == day).toList()
-            ..sort((a, b) => a.startedAt.compareTo(b.startedAt)),
-          checkin: data.checkins.where((c) => dateOnly(c.date) == day).firstOrNull,
-          glasses: data.glasses(day),
-          habitsDone: data.habitsDone(day),
-          record: data.records.where((r) => dateOnly(r.date) == day).firstOrNull,
-        );
-      }(),
-  ];
+  final days = [for (var i = 0; i < 7; i++) dayInsight(data, monday.add(Duration(days: i)))];
   return WeekSummary(monday, days, data.waterGoal, data.habitsCount);
+}
+
+/// Resumen de un mes: cada día y los totales.
+class MonthSummary {
+  MonthSummary(this.month, this.days, this.waterGoal);
+  final DateTime month;
+  final List<DayInsight> days;
+  final int waterGoal;
+
+  List<WorkoutSession> get _done => [for (final d in days) ...d.sessions.where((s) => s.completedSets > 0)];
+  int get workouts => days.where((d) => d.trained).length;
+  int get sets => _done.fold(0, (a, s) => a + s.completedSets);
+  Duration get time => _done.fold(Duration.zero, (a, s) => a + s.activeDuration(s.finishedAt ?? s.startedAt));
+  int get waterGoalDays => days.where((d) => d.glasses >= waterGoal && waterGoal > 0).length;
+  int get checkins => days.where((d) => d.checkin != null).length;
+  int get records => days.where((d) => d.record != null).length;
+
+  /// Racha más larga de días seguidos entrenando dentro del mes.
+  int get bestStreak {
+    var best = 0, run = 0;
+    for (final d in days) {
+      run = d.trained ? run + 1 : 0;
+      if (run > best) best = run;
+    }
+    return best;
+  }
+}
+
+MonthSummary monthSummary(InsightsData data, DateTime month) {
+  final n = DateTime(month.year, month.month + 1, 0).day;
+  return MonthSummary(
+    DateTime(month.year, month.month),
+    [for (var i = 1; i <= n; i++) dayInsight(data, DateTime(month.year, month.month, i))],
+    data.waterGoal,
+  );
 }
 
 /// Semanas con alguna actividad, desde la primera hasta [now].

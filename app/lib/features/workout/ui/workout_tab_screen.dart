@@ -1,4 +1,5 @@
 import '../../boxing/boxing_screen.dart';
+import '../../history/ui/month_screen.dart';
 import '../../summary/month_summary_screen.dart';
 import '../../morning/ui/morning_screen.dart';
 import 'package:flutter/material.dart';
@@ -113,6 +114,15 @@ class WorkoutTabScreen extends StatelessWidget {
                   subtitle: const Text('Peso máximo y progreso por ejercicio'),
                   trailing: const Icon(Icons.chevron_right_rounded),
                   onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const RecordsScreen())),
+                ),
+              ),
+              Card(
+                child: ListTile(
+                  leading: Icon(Icons.calendar_month_rounded, color: FmColors.primary),
+                  title: const Text('Mi calendario'),
+                  subtitle: const Text('Qué días entrenaste, mes a mes'),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MonthScreen())),
                 ),
               ),
               Card(

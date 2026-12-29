@@ -7,7 +7,9 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/format.dart';
 import '../../../shared/widgets/common.dart';
 import '../../workout/ui/summary_screen.dart';
+import '../../morning/morning_log.dart';
 import '../domain/week_insights.dart';
+import 'month_screen.dart';
 
 InsightsData insightsData(AppScope s) => InsightsData(
       sessions: s.history.sessions,
@@ -51,7 +53,16 @@ class _WeekScreenState extends State<WeekScreen> {
         final isBest = bests.activeWeeks >= 2 && bests.bestWeek?.monday == _monday && w.hasActivity;
 
         return Scaffold(
-          appBar: AppBar(title: const Text('Mi semana')),
+          appBar: AppBar(
+            title: const Text('Mi semana'),
+            actions: [
+              IconButton(
+                tooltip: 'Calendario del mes',
+                icon: const Icon(Icons.calendar_month_rounded),
+                onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => MonthScreen(initialMonth: _monday))),
+              ),
+            ],
+          ),
           body: ListView(
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
             children: [
@@ -96,7 +107,13 @@ class _WeekScreenState extends State<WeekScreen> {
                 if (!d.day.isAfter(dateOnly(now)))
                   Padding(
                     padding: const EdgeInsets.only(bottom: 8),
-                    child: _DayCard(d: d, plan: scope.plans.active, waterGoal: w.waterGoal, habitsCount: w.habitsCount),
+                    child: DayCard(
+                        d: d,
+                        plan: scope.plans.active,
+                        waterGoal: w.waterGoal,
+                        habitsCount: w.habitsCount,
+                        morning: MorningLog.doneOn(scope.store, d.day),
+                      ),
                   ),
               const SectionTitle('Tus récords'),
               _Bests(
@@ -180,8 +197,9 @@ class _Summary extends StatelessWidget {
   }
 }
 
-class _DayCard extends StatelessWidget {
-  const _DayCard({required this.d, required this.plan, required this.waterGoal, required this.habitsCount});
+class DayCard extends StatelessWidget {
+  const DayCard({super.key, required this.d, required this.plan, required this.waterGoal, required this.habitsCount, this.morning = false});
+  final bool morning;
   final DayInsight d;
   final WorkoutPlan plan;
   final int waterGoal;
@@ -222,7 +240,7 @@ class _DayCard extends StatelessWidget {
                   Text('Descanso', style: t.labelSmall?.copyWith(color: FmColors.muted)),
               ],
             ),
-            if (d.isEmpty)
+            if (d.isEmpty && !morning)
               Padding(
                 padding: const EdgeInsets.only(top: 4),
                 child: Text('Sin registros', style: t.bodySmall?.copyWith(color: FmColors.muted)),
@@ -237,6 +255,7 @@ class _DayCard extends StatelessWidget {
               line(_moods[c.mood - 1],
                   'Ánimo ${c.mood}/5 · energía ${c.energy}/5 · descanso ${c.sleep}/5 · actividad ${c.activity}/5'
                   '${c.comment.isEmpty ? '' : '\n“${c.comment}”'}'),
+            if (morning) line('🌅', 'Rutina matutina de hipopresivos'),
             if (d.glasses > 0) line('💧', '${d.glasses} de $waterGoal vasos${d.glasses >= waterGoal ? ' ✓' : ''}'),
             if (d.habitsDone > 0) line('✨', '${d.habitsDone} de $habitsCount hábitos'),
             if (d.record != null)
